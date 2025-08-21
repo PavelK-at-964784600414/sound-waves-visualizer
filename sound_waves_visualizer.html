@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/addons/p5.sound.min.js"></script>
+  </head>
+  <body>
+    <script>
+      let sound, fft;
+      let numWaves = 8;
+      let colors = [];
+      let ampSlider, speedSlider, smoothSlider;
+      let fileInput;
+
+      function setup() {
+        createCanvas(windowWidth, 400);
+        fft = new p5.FFT(0.8, 64);
+
+        // Setup wave colors
+        for (let i = 0; i < numWaves; i++) {
+          colors.push(color(`hsb(${(i * 360) / numWaves}, 80%, 100%)`));
+        }
+
+        // Sliders
+        ampSlider = createSlider(20, 200, 80, 1);
+        ampSlider.position(20, 20);
+        speedSlider = createSlider(0.001, 0.05, 0.01, 0.001);
+        speedSlider.position(20, 50);
+        smoothSlider = createSlider(0.1, 1.0, 0.6, 0.05);
+        smoothSlider.position(20, 80);
+
+        let playButton = createButton("Play / Pause");
+        playButton.position(20, 110);
+        playButton.mousePressed(togglePlay);
+
+        fileInput = createFileInput(handleFile);
+        fileInput.position(20, 140);
+
+        noFill();
+      }
+
+      function draw() {
+        background(255);
+        let spectrum = fft.analyze();
+
+        let ampScale = ampSlider.value();
+        let speed = speedSlider.value();
+        let smoothing = smoothSlider.value();
+
+        for (let i = 0; i < numWaves; i++) {
+          stroke(colors[i]);
+          strokeWeight(3);
+          beginShape();
+          for (let x = 0; x < width; x += 20) {
+            let freqIndex = floor(map(x, 0, width, 0, spectrum.length - 1));
+            let freqValue = spectrum[freqIndex] / 255.0;
+
+            // Smooth wave motion
+            let y = height / 2 + sin(x * 0.01 + frameCount * speed + i) *
+                    (freqValue * ampScale * smoothing);
+
+            vertex(x, y);
+          }
+          endShape();
+        }
+
+        // Labels
+        fill(0);
+        noStroke();
+        text("Amplitude", ampSlider.x * 2 + ampSlider.width, 35);
+        text("Speed", speedSlider.x * 2 + speedSlider.width, 65);
+        text("Smoothness", smoothSlider.x * 2 + smoothSlider.width, 95);
+        text("Upload Sound File", fileInput.x * 2 + fileInput.width, 155);
+      }
+
+      function togglePlay() {
+        if (sound && sound.isPlaying()) {
+          sound.pause();
+        } else if (sound) {
+          sound.loop();
+        }
+      }
+
+      function handleFile(file) {
+        if (file.type === 'audio') {
+          if (sound) {
+            sound.stop();
+          }
+          sound = loadSound(file.data, () => {
+            sound.play();
+          });
+        }
+      }
+    </script>
+  </body>
+</html>
